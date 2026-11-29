@@ -79,12 +79,12 @@ class DWLEDController:
                 neopixel_module = neopixel_pi5
                 using_pi5_library = True
                 logger.info("Using Adafruit Pi 5 NeoPixel library (PIO-based)")
-            except ImportError as e2:
+            except (ImportError, RuntimeError) as e2:  # `import board` re-raises Blinka's RuntimeError here
                 error_msg = (
                     f"Failed to import NeoPixel libraries. "
                     f"Standard library error: {e}. "
                     f"Pi 5 library error: {e2}. "
-                    f"For Pi 4 and earlier: pip install adafruit-circuitpython-neopixel adafruit-blinka. "
+                    f"For Pi 4 and earlier: pip install adafruit-circuitpython-neopixel 'adafruit-blinka<10'. "
                     f"For Pi 5: pip install Adafruit-Blinka-Raspberry-Pi5-Neopixel"
                 )
                 self._init_error = error_msg
