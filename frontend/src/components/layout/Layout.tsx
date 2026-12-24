@@ -93,8 +93,6 @@ export function Layout() {
   const isConnected = useStatusStore((s) => s.status?.connection_status ?? false)
   const isHoming = useStatusStore((s) => s.status?.is_homing ?? false)
   const sensorHomingFailed = useStatusStore((s) => s.status?.sensor_homing_failed ?? false)
-  const firmwareVersion = useStatusStore((s) => s.status?.firmware_version ?? null)
-  const tableType = useStatusStore((s) => s.status?.table_type ?? null)
   const statusCurrentFile = useStatusStore((s) => s.status?.current_file ?? null)
   const statusIsRunning = useStatusStore((s) => s.status?.is_running ?? false)
   const statusIsPaused = useStatusStore((s) => s.status?.is_paused ?? false)
@@ -122,13 +120,6 @@ export function Layout() {
   const [showPasswordDialog, setShowPasswordDialog] = useState(false)
   const [passwordInput, setPasswordInput] = useState('')
   const [passwordError, setPasswordError] = useState(false)
-
-  // FluidNC version warning — each table type has an expected version
-  const expectedFirmwareVersion = tableType === 'dune_weaver_mini' ? 'v3.8.3' : 'v3.9.5'
-  const showFirmwareWarning = useMemo(() => {
-    if (!firmwareVersion) return false
-    return firmwareVersion !== expectedFirmwareVersion
-  }, [firmwareVersion, expectedFirmwareVersion])
 
   // Fetch app settings
   const fetchAppSettings = () => {
@@ -1563,15 +1554,6 @@ export function Layout() {
               </button>
             </TableSelector>
           </div>
-
-          {showFirmwareWarning && (
-            <div className="flex items-center gap-1.5 min-w-0 mx-2 text-amber-500">
-              <span className="material-icons-outlined text-base shrink-0">warning</span>
-              <span className="text-xs truncate">
-                FluidNC {firmwareVersion} — change to {expectedFirmwareVersion}
-              </span>
-            </div>
-          )}
 
           {/* Desktop actions */}
           <div className="hidden md:flex items-center gap-0 ml-2">
