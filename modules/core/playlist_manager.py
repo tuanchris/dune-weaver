@@ -162,6 +162,10 @@ async def run_playlist(playlist_name, pause_time=0, clear_pattern=None, run_mode
         logger.warning(f"Cannot run empty playlist: {playlist_name}")
         return False, "Playlist is empty"
 
+    if not all(pattern_manager.in_patterns_dir(file) for file in file_paths):
+        logger.error(f"Playlist {playlist_name} names a file outside the patterns folder")
+        return False, "Playlist contains an invalid file path"
+
     try:
         logger.info(f"Starting playlist '{playlist_name}' with mode={run_mode}, shuffle={shuffle}")
         # Set ALL playlist state variables BEFORE creating the async task.

@@ -23,6 +23,12 @@ logger = logging.getLogger(__name__)
 THETA_RHO_DIR = './patterns'
 os.makedirs(THETA_RHO_DIR, exist_ok=True)
 
+
+def in_patterns_dir(file_path):
+    """Whether a path really is inside the patterns folder, once any '..' is followed."""
+    root = os.path.abspath(THETA_RHO_DIR)
+    return os.path.abspath(file_path).startswith(root + os.sep)
+
 # Execution time log file (JSON Lines format - one JSON object per line)
 EXECUTION_LOG_FILE = './execution_times.jsonl'
 

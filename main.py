@@ -75,7 +75,11 @@ def check_homing_in_progress():
 
 
 def normalize_file_path(file_path: str) -> str:
-    """Normalize file path separators for consistent cross-platform handling."""
+    """Path of a pattern relative to the patterns folder, with forward slashes.
+
+    Every pattern name from a request goes through here: one that would leave
+    the patterns folder is refused.
+    """
     if not file_path:
         return ''
     
@@ -88,6 +92,8 @@ def normalize_file_path(file_path: str) -> str:
     elif normalized.startswith('patterns/'):
         normalized = normalized[9:]
     
+    if not pattern_manager.in_patterns_dir(os.path.join(pattern_manager.THETA_RHO_DIR, normalized)):
+        raise HTTPException(status_code=400, detail="Invalid file path")
     return normalized
 
 @asynccontextmanager
@@ -914,9 +920,9 @@ async def update_settings(settings_update: SettingsUpdate):
         if p.clear_pattern_speed is not None:
             state.clear_pattern_speed = p.clear_pattern_speed if p.clear_pattern_speed > 0 else None
         if p.custom_clear_from_in is not None:
-            state.custom_clear_from_in = p.custom_clear_from_in or None
+            state.custom_clear_from_in = normalize_file_path(p.custom_clear_from_in) or None
         if p.custom_clear_from_out is not None:
-            state.custom_clear_from_out = p.custom_clear_from_out or None
+            state.custom_clear_from_out = normalize_file_path(p.custom_clear_from_out) or None
         updated_categories.append("patterns")
 
     # Auto-play settings
@@ -1759,6 +1765,9 @@ async def list_theta_rho_files_with_metadata():
 @app.post("/upload_theta_rho")
 async def upload_theta_rho(file: UploadFile = File(...)):
     """Upload a theta-rho file."""
+    # The name comes from the client: without this it could be a path to any file.
+    if any(c in (file.filename or "") for c in '/\\\0') or not (file.filename or "").lower().endswith(".thr"):
+        raise HTTPException(status_code=400, detail="Only .thr files with a plain file name can be uploaded")
     try:
         # Save the file
         # Ensure custom_patterns directory exists
@@ -2105,7 +2114,7 @@ async def recover_sensor_homing(request: SensorHomingRecoveryRequest):
 
 @app.post("/run_theta_rho_file/{file_name}")
 async def run_specific_theta_rho_file(file_name: str):
-    file_path = os.path.join(pattern_manager.THETA_RHO_DIR, file_name)
+    file_path = os.path.join(pattern_manager.THETA_RHO_DIR, normalize_file_path(file_name))
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found")
 
@@ -2400,7 +2409,7 @@ async def send_coordinate(request: CoordinateRequest):
 @app.get("/download/{filename}")
 async def download_file(filename: str):
     return FileResponse(
-        os.path.join(pattern_manager.THETA_RHO_DIR, filename),
+        os.path.join(pattern_manager.THETA_RHO_DIR, normalize_file_path(filename)),
         filename=filename
     )
 
@@ -2841,7 +2850,7 @@ async def add_to_queue(request: dict):
         raise HTTPException(status_code=400, detail="pattern is required")
 
     # Verify the pattern file exists
-    pattern_path = os.path.join(pattern_manager.THETA_RHO_DIR, pattern)
+    pattern_path = os.path.join(pattern_manager.THETA_RHO_DIR, normalize_file_path(pattern))
     if not os.path.exists(pattern_path):
         raise HTTPException(status_code=404, detail="Pattern file not found")
 
@@ -2875,18 +2884,18 @@ async def set_custom_clear_patterns(request: dict):
     try:
         # Validate that the patterns exist if they're provided
         if "custom_clear_from_in" in request and request["custom_clear_from_in"]:
-            pattern_path = os.path.join(pattern_manager.THETA_RHO_DIR, request["custom_clear_from_in"])
+            pattern_path = os.path.join(pattern_manager.THETA_RHO_DIR, normalize_file_path(request["custom_clear_from_in"]))
             if not os.path.exists(pattern_path):
                 raise HTTPException(status_code=400, detail=f"Pattern file not found: {request['custom_clear_from_in']}")
-            state.custom_clear_from_in = request["custom_clear_from_in"]
+            state.custom_clear_from_in = normalize_file_path(request["custom_clear_from_in"])
         elif "custom_clear_from_in" in request:
             state.custom_clear_from_in = None
             
         if "custom_clear_from_out" in request and request["custom_clear_from_out"]:
-            pattern_path = os.path.join(pattern_manager.THETA_RHO_DIR, request["custom_clear_from_out"])
+            pattern_path = os.path.join(pattern_manager.THETA_RHO_DIR, normalize_file_path(request["custom_clear_from_out"]))
             if not os.path.exists(pattern_path):
                 raise HTTPException(status_code=400, detail=f"Pattern file not found: {request['custom_clear_from_out']}")
-            state.custom_clear_from_out = request["custom_clear_from_out"]
+            state.custom_clear_from_out = normalize_file_path(request["custom_clear_from_out"])
         elif "custom_clear_from_out" in request:
             state.custom_clear_from_out = None
         
@@ -3169,7 +3178,7 @@ async def upload_logo(file: UploadFile = File(...)):
 
         # Delete old logo and favicon if they exist
         if state.custom_logo:
-            old_logo_path = os.path.join(CUSTOM_BRANDING_DIR, state.custom_logo)
+            old_logo_path = os.path.join(CUSTOM_BRANDING_DIR, os.path.basename(state.custom_logo))
             if os.path.exists(old_logo_path):
                 os.remove(old_logo_path)
             # Also remove old favicon
@@ -3221,7 +3230,7 @@ async def delete_custom_logo():
     try:
         if state.custom_logo:
             # Remove logo
-            logo_path = os.path.join(CUSTOM_BRANDING_DIR, state.custom_logo)
+            logo_path = os.path.join(CUSTOM_BRANDING_DIR, os.path.basename(state.custom_logo))
             if os.path.exists(logo_path):
                 os.remove(logo_path)
 

@@ -16,16 +16,24 @@ HOTSPOT_CON_NAME = "DuneWeaver-Hotspot"
 NMCLI = shutil.which("nmcli") or "/usr/bin/nmcli"
 
 
+def _redact(text: str, cmd: list) -> str:
+    """Hide the Wi-Fi password: the log can be read over the network, and nmcli
+    repeats a password it rejects in its error text."""
+    if "wifi-sec.psk" in cmd:
+        text = text.replace(cmd[cmd.index("wifi-sec.psk") + 1], "***")
+    return text
+
+
 def run_nmcli(*args: str, timeout: int = 30) -> str:
     """Run nmcli and return stdout."""
     cmd = [NMCLI] + list(args)
-    logger.debug(f"Running nmcli: {' '.join(cmd)}")
+    logger.debug(f"Running nmcli: {_redact(' '.join(cmd), cmd)}")
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
     if result.returncode != 0:
-        logger.warning(f"nmcli failed (rc={result.returncode}): {' '.join(cmd)}")
+        logger.warning(f"nmcli failed (rc={result.returncode}): {_redact(' '.join(cmd), cmd)}")
         if result.stderr:
-            logger.warning(f"  stderr: {result.stderr.strip()}")
+            logger.warning(f"  stderr: {_redact(result.stderr.strip(), cmd)}")
 
     return result.stdout
 
@@ -33,13 +41,13 @@ def run_nmcli(*args: str, timeout: int = 30) -> str:
 def run_nmcli_check(*args: str, timeout: int = 30) -> subprocess.CompletedProcess:
     """Run nmcli and return the full CompletedProcess (for checking returncode)."""
     cmd = [NMCLI] + list(args)
-    logger.debug(f"Running nmcli: {' '.join(cmd)}")
+    logger.debug(f"Running nmcli: {_redact(' '.join(cmd), cmd)}")
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
     if result.returncode != 0:
-        logger.warning(f"nmcli failed (rc={result.returncode}): {' '.join(cmd)}")
+        logger.warning(f"nmcli failed (rc={result.returncode}): {_redact(' '.join(cmd), cmd)}")
         if result.stderr:
-            logger.warning(f"  stderr: {result.stderr.strip()}")
+            logger.warning(f"  stderr: {_redact(result.stderr.strip(), cmd)}")
 
     return result
 
@@ -421,6 +429,8 @@ def set_hotspot_password(password: str) -> dict:
         msg = "Hotspot password updated" if password else "Hotspot password removed (open network)"
         logger.info(msg)
         return {"success": True, "message": msg}
+    except subprocess.TimeoutExpired:  # its text holds the whole command, password included
+        return {"success": False, "message": "Operation timed out"}
     except Exception as e:
         logger.error(f"Error setting hotspot password: {e}")
         return {"success": False, "message": str(e)}

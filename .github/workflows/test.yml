@@ -113,7 +113,8 @@ jobs:
 
   # Frontend E2E tests
   frontend-e2e:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 has no browsers for Ubuntu 26.04, which is what 'latest' now means
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     defaults:
